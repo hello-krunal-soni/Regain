@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; font-src 'self' data:;" />
+  <link rel="icon" type="image/png" href="assets/icons/regain-64.png" />
+  <title>Regain</title>
+  <style>
+    @font-face {
+      font-family: 'Noto Serif Display';
+      src: url('assets/NotoSerifDisplay-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: block;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+    }
+
+    .stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    canvas#auraCanvas,
+    canvas#forestCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    canvas#auraCanvas { pointer-events: none; }
+
+    /* Pure large editorial serif clock — smoothly shrinks when paused, regains size on resume */
+    .clock {
+      position: relative;
+      z-index: 2;
+      font-family: 'Noto Serif Display', 'Noto Serif', 'P052', Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(8rem, 32vmin, 21rem);
+      line-height: 1;
+      letter-spacing: -0.02em;
+      font-variant-numeric: lining-nums tabular-nums;
+      color: #ffffff;
+      text-align: center;
+      white-space: nowrap;
+      pointer-events: none;
+      transform: scale(1);
+      transform-origin: center center;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), color 0.45s linear;
+    }
+    .clock.paused {
+      transform: scale(0.76);
+    }
+    .clock .colon {
+      display: inline-block;
+      margin: 0 0.03em;
+      transform: translateY(-0.07em);
+    }
+
+    /* Hidden 3D Forest layer (toggled strictly by Enter key — instant clean reveal, zero ghosting) */
+    .forest-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+    }
+    .forest-layer.open {
+      display: block;
+    }
+    .forest-layer canvas { cursor: grab; }
+    .forest-layer canvas:active { cursor: grabbing; }
+
+    /* Whisper-minimal corner tally (zero buttons, zero add/remove controls) */
+    .forest-count {
+      position: fixed;
+      right: 28px;
+      bottom: 22px;
+      z-index: 12;
+      font-family: 'Noto Serif Display', 'Noto Serif', Georgia, serif;
+      font-size: 1.55rem;
+      font-variant-numeric: lining-nums tabular-nums;
+      color: rgba(34, 58, 44, 0.72);
+      pointer-events: none;
+      letter-spacing: 0.02em;
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" id="stage" aria-label="Regain Pomodoro Timer">
+    <canvas id="auraCanvas"></canvas>
+    <div class="clock" id="clock" role="timer" aria-live="off">40:00</div>
+  </main>
+
+  <section class="forest-layer" id="forestLayer" aria-label="3D Forest">
+    <canvas id="forestCanvas"></canvas>
+    <div class="forest-count" id="forestCount">0</div>
+  </section>
+
+  <script src="forest.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      const DEFAULT_FOCUS_MS = 40 * 60 * 1000;
+      const MIN_FOCUS_MS = 5 * 60 * 1000;
+      const MAX_FOCUS_MS = 180 * 60 * 1000;
+      const STEP_MS = 5 * 60 * 1000;
+      const BREAK_MS = 5 * 60 * 1000;
+      const THEME_STORAGE_KEY = 'regain_oled_theme_v2';
+      const FALLBACK_FOREST_KEY = 'regain_forest_fallback_v1';
+
+      // Key 1 = TRUE PURE OLED BLACK (#000000 everywhere, white clock)
+      // Keys 2–9 & 0 = Soft aura palettes unchanged
+      const THEMES = {
+        '1': { outer: '#000000', mid: '#000000', core: '#000000', clock: '#ffffff', pureOled: true },
+        '2': { outer: '#9ecab9', mid: '#4d7e6f', core: '#18362e', clock: '#f2fbf7' },
+        '3': { outer: '#a0c3de', mid: '#4c7696', core: '#183045', clock: '#f2f8fd' },
+        '4': { outer: '#e0b29e', mid: '#98644f', core: '#462419', clock: '#fff6f1' },
+        '5': { outer: '#d7d6a5', mid: '#7e814e', core: '#32371a', clock: '#fdfdf2' },
+        '6': { outer: '#e3aebd', mid: '#945067', core: '#431b29', clock: '#fff4f7' },
+        '7': { outer: '#acb5e2', mid: '#55609c', core: '#22274f', clock: '#f4f5ff' },
+        '8': { outer: '#9acdcc', mid: '#457a7d', core: '#173739', clock: '#f1fbfb' },
+        '9': { outer: '#d9a8e3', mid: '#914689', core: '#4e1539', clock: '#fff3fb' },
+        '0': { outer: '#f7f8fa', mid: '#e6e9ef', core: '#cfd5df', clock: '#000000' },
+      };
+
+      const HAS_NATIVE_BRIDGE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.regain);
+      const auraCanvas = document.getElementById('auraCanvas');
+      const ctx = auraCanvas.getContext('2d', { alpha: false });
+      const clockEl = document.getElementById('clock');
+      const forestLayer = document.getElementById('forestLayer');
+      const forest3D = new window.RegainForest3D(
+        document.getElementById('forestCanvas'),
+        document.getElementById('forestCount')
+      );
+
+      function postNative(payload) {
+        if (!HAS_NATIVE_BRIDGE) return false;
+        try {
+          window.webkit.messageHandlers.regain.postMessage(typeof payload === 'string' ? payload : JSON.stringify(payload));
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      // Offline fallback store (used only when opened directly outside GTK wrapper)
+      let fallbackTrees = [];
+      try { fallbackTrees = JSON.parse(localStorage.getItem(FALLBACK_FOREST_KEY) || '[]'); } catch (_) {}
+
+      window.__regainForestLoaded = (trees) => {
+        if (Array.isArray(trees)) {
+          fallbackTrees = trees;
+          forest3D.setTrees(trees);
+        }
+      };
+
+      function requestForestLoad() {
+        if (!postNative({ cmd: 'get_forest' })) {
+          forest3D.setTrees(fallbackTrees);
+        }
+      }
+
+      function recordSessionComplete(durationMin) {
+        const seed = Math.floor(Math.random() * 2147483000) + 1;
+        if (!postNative({ cmd: 'complete_session', durationMin, seed })) {
+          fallbackTrees.push({ id: `t_${Date.now()}`, durationMin, seed, ts: Date.now() });
+          try { localStorage.setItem(FALLBACK_FOREST_KEY, JSON.stringify(fallbackTrees)); } catch (_) {}
+          forest3D.setTrees(fallbackTrees);
+        }
+      }
+
+      function hexToRgb(hex) {
+        const n = parseInt(hex.replace('#', ''), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+      function lerp(a, b, t) { return a + (b - a) * t; }
+      function lerpRgb(c1, c2, t) {
+        return [
+          Math.round(lerp(c1[0], c2[0], t)),
+          Math.round(lerp(c1[1], c2[1], t)),
+          Math.round(lerp(c1[2], c2[2], t)),
+        ];
+      }
+      function rgbaStr(rgb, a = 1) { return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`; }
+
+      const FALLOFF = [
+        [0.00, 0.00], [0.24, 0.04], [0.42, 0.16], [0.56, 0.36],
+        [0.68, 0.58], [0.80, 0.78], [0.91, 0.92], [1.00, 1.00],
+      ];
+
+      function parseTheme(key) {
+        const t = THEMES[key] || THEMES['1'];
+        return { outer: hexToRgb(t.outer), mid: hexToRgb(t.mid), core: hexToRgb(t.core), clock: t.clock, pureOled: !!t.pureOled };
+      }
+
+      let savedKey = '1';
+      try {
+        const k = localStorage.getItem(THEME_STORAGE_KEY);
+        if (k && THEMES[k]) savedKey = k;
+      } catch (_) {}
+
+      let currentThemeKey = savedKey;
+      let currPalette = parseTheme(savedKey);
+      let fromPalette = currPalette;
+      let toPalette = currPalette;
+      let themeFadeT = 1;
+      let fadeRafId = null;
+      let lastFadeAt = 0;
+
+      let phase = 'focus'; // 'focus' | 'break'
+      let focusDurationMs = DEFAULT_FOCUS_MS;
+      let remainingMs = focusDurationMs;
+      let running = false;
+      let canAdjustDuration = true; // ONLY at start or right after break completes
+      let lastTickAt = performance.now();
+      let tickTimeout = null;
+      let audioCtx = null;
+      let forestOpen = false;
+
+      let dpr = 1;
+      let vw = 1200;
+      let vh = 760;
+
+      function resizeAll() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        vw = window.innerWidth;
+        vh = window.innerHeight;
+        auraCanvas.width = Math.max(1, Math.round(vw * dpr));
+        auraCanvas.height = Math.max(1, Math.round(vh * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (!forestOpen) drawAura();
+        else forest3D.resize();
+      }
+
+      function getFillProgress() {
+        if (phase === 'focus') return Math.max(0, Math.min(1, 1 - remainingMs / focusDurationMs));
+        return Math.max(0, Math.min(1, remainingMs / BREAK_MS));
+      }
+
+      function drawAura() {
+        // True OLED black optimization: single pure #000000 fill (zero GPU shading overhead!)
+        if (currPalette.pureOled && themeFadeT >= 1) {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, vw, vh);
+          return;
+        }
+
+        const cx = vw * 0.5;
+        const cy = vh * 0.5;
+        const minDim = Math.min(vw, vh);
+        const cornerDist = Math.hypot(cx, cy);
+        const p = getFillProgress();
+        const eased = p * p * (3 - 2 * p);
+
+        const outerR = lerp(Math.max(minDim * 0.44, 240), cornerDist * 2.15, eased);
+        ctx.fillStyle = rgbaStr(currPalette.outer, 1);
+        ctx.fillRect(0, 0, vw, vh);
+
+        if (currentThemeKey !== '1' || themeFadeT < 1) {
+          const vig = ctx.createRadialGradient(cx, cy, minDim * 0.25, cx, cy, cornerDist * 1.08);
+          vig.addColorStop(0, rgbaStr(currPalette.outer, 0));
+          vig.addColorStop(1, currentThemeKey === '0' ? 'rgba(180,188,202,0.16)' : 'rgba(0,0,0,0.22)');
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, vw, vh);
+        }
+
+        if (p >= 0.999) {
+          ctx.fillStyle = rgbaStr(currPalette.core, 1);
+          ctx.fillRect(0, 0, vw, vh);
+          return;
+        }
+
+        const innerR = lerp(minDim * 0.08, cornerDist * 1.15, Math.pow(p, 1.35));
+        const grad = ctx.createRadialGradient(cx, cy, innerR * 0.45, cx, cy, outerR);
+        for (const [stop, mix] of FALLOFF) {
+          const c = mix < 0.5
+            ? lerpRgb(currPalette.core, currPalette.mid, mix * 2)
+            : lerpRgb(currPalette.mid, currPalette.outer, (mix - 0.5) * 2);
+          grad.addColorStop(stop, rgbaStr(c, 1));
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, vw, vh);
+      }
+
+      // Battery-friendly 1 Hz aligned timer (0 wakeups/sec when paused!)
+      function stopTicker() {
+        if (tickTimeout !== null) {
+          clearTimeout(tickTimeout);
+          tickTimeout = null;
+        }
+      }
+
+      function scheduleNextTick() {
+        stopTicker();
+        if (!running) return;
+        const remainder = remainingMs % 1000;
+        const wait = remainder > 25 ? Math.min(1000, remainder) : 1000;
+        tickTimeout = setTimeout(onTick, wait);
+      }
+
+      function onTick() {
+        tickTimeout = null;
+        if (!running) return;
+        const now = performance.now();
+        remainingMs -= Math.max(0, now - lastTickAt);
+        lastTickAt = now;
+        if (remainingMs <= 0) {
+          switchPhase();
+          return;
+        }
+        renderClock();
+        if (!forestOpen) drawAura();
+        scheduleNextTick();
+      }
+
+      function fadeStep(now) {
+        const dt = Math.min(0.05, Math.max(0, (now - lastFadeAt) / 1000));
+        lastFadeAt = now;
+        themeFadeT = Math.min(1, themeFadeT + dt / 0.42);
+        const s = themeFadeT * themeFadeT * (3 - 2 * themeFadeT);
+        currPalette = {
+          outer: lerpRgb(fromPalette.outer, toPalette.outer, s),
+          mid:   lerpRgb(fromPalette.mid,   toPalette.mid,   s),
+          core:  lerpRgb(fromPalette.core,  toPalette.core,  s),
+          clock: toPalette.clock,
+          pureOled: toPalette.pureOled,
+        };
+        if (!forestOpen) drawAura();
+        if (themeFadeT < 1) {
+          fadeRafId = requestAnimationFrame(fadeStep);
+        } else {
+          fadeRafId = null;
+        }
+      }
+
+      function setTheme(key, smooth = true) {
+        if (!THEMES[key]) return;
+        currentThemeKey = key;
+        try { localStorage.setItem(THEME_STORAGE_KEY, key); } catch (_) {}
+        const target = parseTheme(key);
+        clockEl.style.color = target.clock;
+        document.body.style.background = THEMES[key].core;
+
+        if (!smooth) {
+          if (fadeRafId !== null) { cancelAnimationFrame(fadeRafId); fadeRafId = null; }
+          currPalette = fromPalette = toPalette = target;
+          themeFadeT = 1;
+          if (!forestOpen) drawAura();
+          return;
+        }
+
+        fromPalette = {
+          outer: [...currPalette.outer],
+          mid:   [...currPalette.mid],
+          core:  [...currPalette.core],
+          clock: currPalette.clock,
+          pureOled: currPalette.pureOled,
+        };
+        toPalette = target;
+        themeFadeT = 0;
+        lastFadeAt = performance.now();
+        if (fadeRafId === null) fadeRafId = requestAnimationFrame(fadeStep);
+      }
+
+      function playGentleChime(toBreak) {
+        try {
+          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const notes = toBreak ? [440.0, 329.63] : [329.63, 440.0, 523.25];
+          notes.forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.28);
+            gain.gain.setValueAtTime(0.0001, now + i * 0.28);
+            gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.28 + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.28 + 1.55);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + i * 0.28);
+            osc.stop(now + i * 0.28 + 1.6);
+          });
+        } catch (_) {}
+      }
+
+      function renderClock() {
+        const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
+        const m = Math.floor(totalSec / 60);
+        const s = String(totalSec % 60).padStart(2, '0');
+        const nextHtml = `${m}<span class="colon">:</span>${s}`;
+        if (clockEl.innerHTML !== nextHtml) clockEl.innerHTML = nextHtml;
+      }
+
+      function switchPhase() {
+        if (phase === 'focus') {
+          // Focus session completed -> plant 1 healthy living tree (forever!) & begin 5-min break
+          recordSessionComplete(Math.round(focusDurationMs / 60000));
+          phase = 'break';
+          remainingMs = BREAK_MS;
+          running = true;
+          canAdjustDuration = false;
+          syncPauseScale();
+          playGentleChime(true);
+          renderClock();
+          if (!forestOpen) drawAura();
+          lastTickAt = performance.now();
+          scheduleNextTick();
+        } else {
+          // Break completed (no tree planted for breaks!) -> ready for next focus round
+          phase = 'focus';
+          remainingMs = focusDurationMs;
+          running = false;
+          canAdjustDuration = true;
+          syncPauseScale();
+          stopTicker();
+          playGentleChime(false);
+          renderClock();
+          if (!forestOpen) drawAura();
+        }
+      }
+
+      function syncPauseScale() {
+        clockEl.classList.toggle('paused', !running);
+      }
+
+      function resetTimer() {
+        stopTicker();
+        running = false;
+        if (phase === 'focus') {
+          remainingMs = focusDurationMs;
+          canAdjustDuration = true;
+        } else {
+          remainingMs = BREAK_MS;
+          canAdjustDuration = false;
+        }
+        lastTickAt = performance.now();
+        syncPauseScale();
+        renderClock();
+        if (!forestOpen) drawAura();
+      }
+
+      function adjustDuration(deltaMs) {
+        if (!canAdjustDuration || running || phase !== 'focus') return;
+        const next = Math.max(MIN_FOCUS_MS, Math.min(MAX_FOCUS_MS, focusDurationMs + deltaMs));
+        if (next === focusDurationMs) return;
+        focusDurationMs = next;
+        remainingMs = focusDurationMs;
+        renderClock();
+        drawAura();
+      }
+
+      function toggleSpace() {
+        running = !running;
+        if (running) {
+          canAdjustDuration = false;
+          lastTickAt = performance.now();
+          scheduleNextTick();
+        } else {
+          const now = performance.now();
+          remainingMs = Math.max(0, remainingMs - Math.max(0, now - lastTickAt));
+          lastTickAt = now;
+          stopTicker();
+          if (remainingMs <= 0) {
+            switchPhase();
+            return;
+          }
+          renderClock();
+          if (!forestOpen) drawAura();
+        }
+        syncPauseScale();
+      }
+
+      function toggleForest(forceOpen) {
+        const next = typeof forceOpen === 'boolean' ? forceOpen : !forestOpen;
+        forestOpen = next;
+        forestLayer.classList.toggle('open', forestOpen);
+        if (forestOpen) {
+          requestForestLoad();
+          forest3D.open();
+        } else {
+          forest3D.close();
+          drawAura();
+        }
+      }
+
+      function toggleFullscreen() {
+        if (postNative('toggle_fullscreen')) return;
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      }
+
+      window.addEventListener('resize', resizeAll);
+      document.getElementById('stage').addEventListener('dblclick', toggleFullscreen);
+
+      window.addEventListener('keydown', (e) => {
+        // Enter toggles hidden 3D Forest page from anywhere
+        if (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+          e.preventDefault();
+          toggleForest();
+          return;
+        }
+
+        // Controls while viewing 3D Forest
+        if (forestOpen) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            toggleForest(false);
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            forest3D.nudgeOrbit(-0.14, 0);
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            forest3D.nudgeOrbit(0.14, 0);
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            forest3D.nudgeOrbit(0, -1.6);
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            forest3D.nudgeOrbit(0, 1.6);
+          } else if (e.key === 'f' || e.key === 'F') {
+            toggleFullscreen();
+          }
+          return;
+        }
+
+        // Controls on Clock screen
+        if (e.code === 'Space' || e.key === ' ') {
+          e.preventDefault();
+          toggleSpace();
+          return;
+        }
+        if (e.key === 'ArrowUp' || e.code === 'ArrowUp') {
+          e.preventDefault();
+          adjustDuration(STEP_MS);
+          return;
+        }
+        if (e.key === 'ArrowDown' || e.code === 'ArrowDown') {
+          e.preventDefault();
+          adjustDuration(-STEP_MS);
+          return;
+        }
+        if (/^[0-9]$/.test(e.key)) {
+          e.preventDefault();
+          setTheme(e.key, true);
+          return;
+        }
+        if (e.code && e.code.startsWith('Digit')) {
+          const d = e.code.replace('Digit', '');
+          if (THEMES[d]) { e.preventDefault(); setTheme(d, true); return; }
+        }
+        if (e.code && e.code.startsWith('Numpad')) {
+          const d = e.code.replace('Numpad', '');
+          if (THEMES[d]) { e.preventDefault(); setTheme(d, true); return; }
+        }
+        if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          resetTimer();
+          return;
+        }
+        if (e.key === 'f' || e.key === 'F') {
+          toggleFullscreen();
+        }
+      });
+
+      // Preview query params (used solely for visual verification)
+      const params = new URLSearchParams(location.search);
+      const qTheme = params.get('theme');
+      if (qTheme && THEMES[qTheme]) currentThemeKey = qTheme;
+      const qTime = params.get('time');
+      if (qTime && /^\d+:\d{2}$/.test(qTime)) {
+        const [mm, ss] = qTime.split(':').map(Number);
+        remainingMs = (mm * 60 + ss) * 1000;
+      }
+      if (params.get('running') === '1') running = true;
+
+      setTheme(currentThemeKey, false);
+      syncPauseScale();
+      renderClock();
+      resizeAll();
+      requestForestLoad();
+
+      if (params.get('view') === 'forest') {
+        const demoParam = params.get('demo');
+        if (demoParam === '1') {
+          forest3D.setTrees([
+            { id: 'd1', durationMin: 30, seed: 101 },
+            { id: 'd2', durationMin: 30, seed: 205 },
+            { id: 'd3', durationMin: 30, seed: 309 },
+            { id: 'd4', durationMin: 40, seed: 412 },
+            { id: 'd5', durationMin: 40, seed: 523 },
+            { id: 'd6', durationMin: 40, seed: 634 },
+            { id: 'd7', durationMin: 40, seed: 745 },
+          ]);
+        }
+        forestOpen = true;
+        forestLayer.classList.add('open');
+        forest3D.open();
+      }
+    })();
+  </script>
+</body>
+</html>
