@@ -4,7 +4,7 @@
 set -euo pipefail
 
 VERSION="1.0.0"
-BASE_URL="${REGAIN_BASE_URL:-https://github.com/adityasonar0x-ship-it/regain/releases/download/v${VERSION}}"
+BASE_URL="${REGAIN_BASE_URL:-https://github.com/hello-krunal-soni/Regain/releases/download/v${VERSION}}"
 
 OS="$(uname -s)"
 TMP="$(mktemp -d)"
