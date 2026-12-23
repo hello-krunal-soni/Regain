@@ -1,6 +1,6 @@
 # Regain — User Manual (v1.0.0)
 
-**Regain** is an ultra-lightweight, **100% offline**, zero-distraction Pomodoro aura clock paired with a hidden **3D Jungle** that grows one healthy tree for every completed focus session. Created by **Aditya**.
+**Regain** is an ultra-lightweight, **100% offline**, zero-distraction Pomodoro aura clock paired with a hidden **3D Jungle** that grows one healthy tree for every completed focus session. Created by **Krunal Soni**.
 
 No buttons. No clutter. No accounts. No internet required.
 
@@ -91,8 +91,8 @@ See [SECURITY.md](SECURITY.md) for SHA-256 verification commands and transparent
 ---
 
 ## License (Split License: MIT + Proprietary)
-- **Source code** (`*.html`, `*.js`, `*.py`, `*.sh`, `*.bat`, `*.ps1`): **[MIT License](LICENSE)** — Copyright (c) 2026 Aditya `<sonarnarhari0@gmail.com>`.
+- **Source code** (`*.html`, `*.js`, `*.py`, `*.sh`, `*.bat`, `*.ps1`): **[MIT License](LICENSE)** — Copyright (c) 2026 Aditya `<hello.krunal.soni@gmail.com>`.
 - **Brand & official assets** (`Regain` name, app icons, PDF manual): **[Proprietary — All Rights Reserved](LICENSE-BRAND.txt)**.
 - **Bundled / icon fonts:** SIL Open Font License 1.1 (`OFL-1.1`) — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-**Contact:** sonarnarhari0@gmail.com
+**Contact:** hello.krunal.soni@gmail.com
