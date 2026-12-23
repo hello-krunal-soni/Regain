@@ -24,12 +24,12 @@ Anyone on any Wi-Fi anywhere in the world can install **Regain** with one termin
 
 **Linux & macOS (Terminal):**
 ```bash
-curl -fsSL https://github.com/adityasonar0x-ship-it/regain/releases/download/v1.0.0/install.sh | bash
+curl -fsSL https://github.com/hello-krunal-soni/Regain/releases/download/v1.0.0/install.sh | bash
 ```
 
 **Windows (PowerShell):**
 ```powershell
-irm https://github.com/adityasonar0x-ship-it/regain/releases/download/v1.0.0/install.ps1 | iex
+irm https://github.com/hello-krunal-soni/Regain/releases/download/v1.0.0/install.ps1 | iex
 ```
 
 Both installers enforce **HTTPS (TLS 1.2+)** and verify the download's **SHA-256 checksum** against `SHA256SUMS.txt` before extracting or installing anything.
