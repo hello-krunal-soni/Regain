@@ -2,7 +2,7 @@
 # Replace $BaseUrl below with your public HTTPS release URL (e.g. GitHub Releases).
 $ErrorActionPreference = 'Stop'
 $Version = '1.0.0'
-$BaseUrl = if ($env:REGAIN_BASE_URL) { $env:REGAIN_BASE_URL } else { "https://github.com/adityasonar0x-ship-it/regain/releases/download/v$Version" }
+$BaseUrl = if ($env:REGAIN_BASE_URL) { $env:REGAIN_BASE_URL } else { "https://github.com/hello-krunal-soni/Regain/releases/download/v$Version" }
 $Pkg = "Regain-$Version-Windows.zip"
 $Tmp = Join-Path ([IO.Path]::GetTempPath()) ("regain_" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $Tmp | Out-Null
