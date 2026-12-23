@@ -4,6 +4,8 @@
 
 No buttons. No clutter. No accounts. No internet required.
 
+![Regain Demo](assets/demo.gif)
+
 ---
 
 ## Downloads (Offline Packages)
@@ -91,7 +93,7 @@ See [SECURITY.md](SECURITY.md) for SHA-256 verification commands and transparent
 ---
 
 ## License (Split License: MIT + Proprietary)
-- **Source code** (`*.html`, `*.js`, `*.py`, `*.sh`, `*.bat`, `*.ps1`): **[MIT License](LICENSE)** — Copyright (c) 2026 Aditya `<hello.krunal.soni@gmail.com>`.
+- **Source code** (`*.html`, `*.js`, `*.py`, `*.sh`, `*.bat`, `*.ps1`): **[MIT License](LICENSE)** — Copyright (c) 2026 Krunal Soni `<hello.krunal.soni@gmail.com>`.
 - **Brand & official assets** (`Regain` name, app icons, PDF manual): **[Proprietary — All Rights Reserved](LICENSE-BRAND.txt)**.
 - **Bundled / icon fonts:** SIL Open Font License 1.1 (`OFL-1.1`) — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
