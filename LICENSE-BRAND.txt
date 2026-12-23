@@ -1,6 +1,6 @@
 Proprietary Brand & Asset License — All Rights Reserved
 
-Copyright (c) 2026 Aditya <sonarnarhari0@gmail.com>. All Rights Reserved.
+Copyright (c) 2026 Krunal Soni <hello.krunal.soni@gmail.com>. All Rights Reserved.
 
 The "Regain" name, wordmark artwork, app icon files (regain-48.png through
 regain-512.png, regain.ico, regain.icns), PDF manual design, and official
@@ -11,8 +11,8 @@ Permitted:
   personally, free of charge (freeware).
 - Sharing links to official Regain releases.
 
-Not permitted without prior written permission from Aditya
-(sonarnarhari0@gmail.com):
+Not permitted without prior written permission from Krunal Soni
+(hello.krunal.soni@gmail.com):
 - Using the "Regain" name or official icon/artwork for modified forks,
   derivative apps, or commercial products.
 - Selling or repackaging the official Regain brand assets or User Manual PDF.
