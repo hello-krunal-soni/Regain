@@ -1,7 +1,7 @@
 # Third-Party Notices
 
 Regain's source code is released under the **MIT License** (`LICENSE`), while its name, icons, and official branding are **Proprietary — All Rights Reserved** (`LICENSE-BRAND.txt`).
-Contact: Aditya <sonarnarhari0@gmail.com>
+Contact: Krunal Soni <hello.krunal.soni@gmail.com>
 
 The bundled/used open-source fonts carry their own license as listed below:
 
