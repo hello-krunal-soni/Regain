@@ -1,4 +1,4 @@
-﻿# Regain v1.0.0 — Safe Offline Installer for Windows PowerShell
+# Regain v1.0.0 — Safe Offline Installer for Windows PowerShell
 # Replace $BaseUrl below with your public HTTPS release URL (e.g. GitHub Releases).
 $ErrorActionPreference = 'Stop'
 $Version = '1.0.0'
