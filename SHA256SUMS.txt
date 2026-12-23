@@ -1,6 +1,6 @@
-ff3ccb518d1dd8e3eb64749ffa478d4f43fc1fc587a0c566a3a14becce206ea2  Regain-1.0.0-Linux.tar.gz
-deedeb02b61660bf066e50d37e02768b0cfd266427e2553fd4c43f238b79bea0  Regain-1.0.0-Universal.zip
-f8c1d10acb4d67f1d727742c59044271014bc985193e3d2c4f8789bec0abd737  Regain-1.0.0-Windows.zip
-710735d67c44ac6ae3cadbbb93dbefef6dca4c61f3b33bd37150080da4ef95a1  Regain-1.0.0-all.deb
-8071428b34b0d4d0f2d90cba1ec7e521ce2e50aec003df729efc3fb9a13a1748  Regain-1.0.0-macOS.tar.gz
-fb3d9edf56d31ca3060a03c043c62e641aa883b192c3f4e41e35b62861fff9fa  Regain-1.0.0-macOS.zip
+24cdb5ac279971b2b6dd36373845bd47bd2a79218954ad1cf82bfe146f3e54a9  Regain-1.0.0-Linux.tar.gz
+1e4e95aca9617f32acd39b754be740bf71b1702b9ceea32d0647ae78c6445404  Regain-1.0.0-Universal.zip
+d7bd1993f8838ade8af7471dafab1e527f92d219df4af207b4e7e33a0f407890  Regain-1.0.0-Windows.zip
+4d53a6a6103a1bc65f3e4c95c5f6d105f86a4796d287cac845868fc614d768e2  Regain-1.0.0-all.deb
+98fdc684c2e24f3f18b3f0fcef182b760753098acff56166ea8f9b5ff8d2513b  Regain-1.0.0-macOS.tar.gz
+77ffc30eb3fc5788a3bc2ffe169307410d8e4dde78a20c3726487d54ddd62776  Regain-1.0.0-macOS.zip
