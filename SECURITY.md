@@ -36,4 +36,4 @@ Check the output against `SHA256SUMS.txt`:
 ---
 
 ## Security Contact
-To report a security issue or request permission for brand/asset reuse, email: **sonarnarhari0@gmail.com**
+To report a security issue or request permission for brand/asset reuse, email: **hello.krunal.soni@gmail.com**
